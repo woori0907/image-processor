@@ -51,8 +51,9 @@ export function showStatus(item, text) {
  * 처리 결과 표시: 썸네일, 크기·용량 정보, 미리보기·다운로드 버튼
  * @param {import('../store.js').Item} item
  * @param {(item)=>void} onPreview
+ * @param {{showSaving?: boolean}} [opts] showSaving: '85% 절감' 표시 여부
  */
-export function showResult(item, onPreview) {
+export function showResult(item, onPreview, { showSaving = true } = {}) {
   const { file, results } = item;
   const meta = item.el.querySelector('.meta');
   const actions = item.el.querySelector('.actions');
@@ -60,7 +61,7 @@ export function showResult(item, onPreview) {
   actions.innerHTML = '';
 
   const first = results[0];
-  item.el.querySelector('.thumb').src = first.url;
+  item.el.querySelector('.thumb').src = first.previewUrl || first.url; // 보여줄 이미지가 따로 있으면 그걸로
   item.el.querySelector('.thumb-btn').disabled = false;
   // 결과가 여러 형식이면 확장자 없는 이름, 하나면 결과 파일 이름
   item.el.querySelector('.name').textContent =
@@ -68,6 +69,7 @@ export function showResult(item, onPreview) {
 
   // 첫 줄: 크기 정보
   meta.append(el('div', 'detail', `${first.width}×${first.height} · 원본 ${formatBytes(file.size)}`));
+  if (item.info) meta.append(el('div', 'detail', item.info));
 
   actions.append(button('미리보기', 'btn ghost', () => onPreview(item)));
 
@@ -75,8 +77,10 @@ export function showResult(item, onPreview) {
   for (const r of results) {
     const line = el('div', 'detail');
     line.append(el('span', 'fmt', LABEL[r.type]), formatBytes(r.blob.size));
-    const pct = savingPct(file.size, r.blob.size);
-    line.append(' · ', el('span', `saving ${pct > 0 ? 'good' : 'bad'}`, savingLabel(pct)));
+    if (showSaving) {
+      const pct = savingPct(file.size, r.blob.size);
+      line.append(' · ', el('span', `saving ${pct > 0 ? 'good' : 'bad'}`, savingLabel(pct)));
+    }
     if (r.fellBack) line.append(' · 이 브라우저는 WebP를 만들 수 없어 JPG로 저장했어요');
     meta.append(line);
 
@@ -96,8 +100,9 @@ export function setRowSelected(item, on) {
 /**
  * 탭 하나의 요약 영역(목록 위 막대)을 담당해요.
  * @param {HTMLElement} root 탭 패널 요소
+ * @param {{showSaving?: boolean}} [opts] false면 '(90% 절감)' 없이 용량만
  */
-export function createSummaryBar(root) {
+export function createSummaryBar(root, { showSaving = true } = {}) {
   const els = {
     summary: root.querySelector('.summary'),
     text: root.querySelector('.summary-text'),
@@ -130,6 +135,7 @@ export function createSummaryBar(root) {
       }
       const parts = [...byType].map(([type, { before, after }]) => {
         const prefix = byType.size > 1 ? `${LABEL[type]} ` : '';
+        if (!showSaving) return `${prefix}${formatBytes(after)}`;
         return `${prefix}${formatBytes(before)} → ${formatBytes(after)} (${savingPct(before, after)}% 절감)`;
       });
       els.text.append(el('strong', '', `${done.length}장 완료 · ${parts.join(' / ')}`));

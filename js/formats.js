@@ -9,8 +9,12 @@
 /** MIME 타입 → 파일 확장자 */
 export const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
 
-/** MIME 타입 → 화면에 보여줄 이름 */
-export const LABEL = { 'image/webp': 'WebP', 'image/jpeg': 'JPG', 'image/png': 'PNG' };
+/**
+ * MIME 타입 → 화면에 보여줄 이름
+ * TIFF는 인쇄 탭에서 직접 만들어서 이름만 있어요. (EXT에 넣으면 압축 탭의 '원본 형식'이
+ * TIFF를 canvas로 저장하려고 하는데, 브라우저는 TIFF를 못 만들어요)
+ */
+export const LABEL = { 'image/webp': 'WebP', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/tiff': 'TIFF' };
 
 /**
  * 설정 화면에서 고른 값('webp', 'both' 등)을 실제로 만들 MIME 타입 목록으로 바꿔요.

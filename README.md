@@ -1,10 +1,11 @@
 # Image Processor
 
-세 가지 도구가 탭으로 나뉘어 있어요.
+네 가지 도구가 탭으로 나뉘어 있어요.
 
 - **이미지 압축**: 고화질 이미지를 웹용으로 자동 최적화 (크기 줄이기 + 가벼운 형식으로 변환)
 - **이미지 자르기**: 긴 이미지를 가로로 잘라 여러 조각으로 나누기 (버튼 부분만 따로 잘라 링크 걸 때)
 - **썸네일 만들기**: 배너 이미지를 233×158, 216×158 같은 정해진 크기의 썸네일로 만들기 (크기는 바꿀 수 있어요)
+- **인쇄용 변환**: 웹용 이미지를 인쇄소에 넘길 수 있게 300dpi + CMYK(TIFF/JPG)로 바꾸기
 
 모든 처리는 **사용자의 브라우저 안에서** 이루어져서 서버가 필요 없고, 이미지가 밖으로 전송되지 않아요.
 
@@ -18,7 +19,7 @@ ES 모듈(`import`/`export`)을 쓰기 때문에 `index.html`을 더블클릭해
 - **VS Code**: 확장 프로그램 "Live Server" 설치 → `index.html` 우클릭 → *Open with Live Server*
 - **터미널**: 이 폴더에서 `python3 -m http.server 8000` 실행 → 브라우저에서 http://localhost:8000
 
-주소 끝에 `#slice`나 `#thumb`를 붙이면 그 탭이 바로 열려요. (예: http://localhost:8000/#thumb)
+주소 끝에 `#slice`, `#thumb`, `#print`를 붙이면 그 탭이 바로 열려요. (예: http://localhost:8000/#thumb)
 
 ## 이미지 자르기 사용법
 
@@ -55,6 +56,26 @@ ES 모듈(`import`/`export`)을 쓰기 때문에 `index.html`을 더블클릭해
 
 > 레티나 화면에서 더 선명하게 보이게 하려면 2배 크기(466×316, 432×316)를 추가해서 그걸 쓰면 돼요.
 
+## 인쇄용 변환 사용법
+
+1. **인쇄용 변환** 탭에서 설정 고르기 (고른 설정은 브라우저에 기억돼요)
+   - **해상도 바꾸는 방식**
+     - *픽셀 그대로 (dpi 정보만)*: 그림은 그대로 두고 "300dpi로 인쇄" 정보만 바꿔요. 화질 손실은 없지만 **인쇄 크기가 작아져요**
+       (가로 1000px · 72dpi 이미지 → 35.3cm에서 8.5cm로)
+     - *인쇄 크기 그대로 (픽셀 늘리기)*: 인쇄 크기를 지키려고 픽셀을 늘려요 (1000px → 4167px).
+       없던 디테일이 생기지는 않아서 **확대한 것처럼 부드러워져요**
+     - 원본 파일에 dpi 정보가 없으면 72dpi로 보고 계산해요
+   - **CMYK 프로파일**: 국내 인쇄소는 보통 *Japan Color 2001 Coated*. 인쇄소에서 프로파일(.icc)을 받았다면 *ICC 파일 직접 넣기*
+   - **색 변환 방식**: 보통은 *상대 색도계*(포토샵 기본값). 형광처럼 쨍한 색이 많아 뭉개지면 *지각적*
+   - **저장 형식**: TIFF(무손실, 인쇄소 표준) · JPG(용량 작음) · 둘 다
+2. 이미지를 끌어다 놓기 (여러 장 가능)
+3. 목록에서 결과 확인 → `원본이름_300dpi_CMYK.tif` / `.jpg` 다운로드
+   - 미리보기·썸네일은 **인쇄했을 때의 색을 흉내 낸 이미지**예요 (CMYK 파일은 브라우저가 제대로 못 보여줘서)
+   - 화면의 쨍한 RGB 색은 인쇄로 낼 수 없어서 조금 탁해지는 게 정상이에요
+
+> 결과는 최대 4000만 픽셀(A2를 300dpi로 뽑는 정도)까지 만들 수 있어요. 더 크면 브라우저 메모리가 부족해요.
+> 원본에 Adobe RGB 같은 넓은 색 공간 프로파일이 있어도, 브라우저가 sRGB로 바꿔서 읽기 때문에 sRGB 기준으로 변환돼요.
+
 ## 인터넷에 배포하기 (Netlify Drop)
 
 빌드 과정이 없어서 이 폴더를 그대로 올리면 돼요. 올린 뒤에도 이미지는 서버로 가지 않고 각자의 브라우저에서 처리돼요.
@@ -77,8 +98,9 @@ ES 모듈(`import`/`export`)을 쓰기 때문에 `index.html`을 더블클릭해
 
 ```
 image-compressor/
-├── index.html          화면 구조 (탭 3개 + 미리보기 창 + 영역 조정 창 + 부분 선택 창)
+├── index.html          화면 구조 (탭 4개 + 미리보기 창 + 영역 조정 창 + 부분 선택 창)
 ├── style.css           디자인
+├── profiles/           인쇄용 CMYK ICC 프로파일 (Adobe 제공, 수정 없이 재배포 가능)
 └── js/
     ├── main.js         ★ 시작점. 압축 탭의 처리 방법(파이프라인)을 정하고 전체를 연결
     ├── workspace.js    ★ 탭 하나의 작업 공간 (목록·대기열·버튼). 압축 탭이 씀
@@ -89,11 +111,18 @@ image-compressor/
     ├── cuts.js         자르는 선 데이터 (추가·이동·삭제 규칙)
     ├── crop.js         썸네일로 가져올 영역 데이터 (비율 고정·이동·확대 규칙)
     ├── region.js       긴 이미지에서 사용할 부분 데이터 (비율 자유·변 끌기 규칙)
+    ├── print-size.js   dpi·인쇄 크기 계산 규칙 (픽셀 그대로 / 인쇄 크기 그대로)
     ├── image/          ── 이미지 처리 (화면을 전혀 모름)
     │   ├── canvas.js       기본 도구: 디코딩 · 그리기 · 리사이즈 · 인코딩
     │   ├── compress.js     압축 핵심 로직
     │   ├── slice.js        이미지를 조각으로 자르기
-    │   └── thumbnail.js    영역을 잘라 썸네일 크기로 줄이기
+    │   ├── thumbnail.js    영역을 잘라 썸네일 크기로 줄이기
+    │   ├── print.js        인쇄용 변환 흐름 (크기 맞추기 → Worker에 맡기기 → 결과 정리)
+    │   ├── print-worker.js 뒤에서 무거운 계산을 하는 Web Worker
+    │   ├── dpi.js          JPEG·PNG 파일 안에 적힌 dpi 읽기
+    │   ├── color.js        RGB → CMYK 색 변환 (LittleCMS + ICC 프로파일)
+    │   ├── tiff.js         CMYK TIFF 파일 직접 쓰기
+    │   └── jpeg-cmyk.js    CMYK JPEG 파일 직접 쓰기 (DCT·양자화·허프만)
     └── ui/             ── 화면 (이미지 처리 방법을 전혀 모름)
         ├── tabs.js         탭 전환
         ├── settings.js     설정 패널 (탭마다 하나씩 생성)
@@ -104,7 +133,9 @@ image-compressor/
         ├── thumbnailer.js  썸네일 탭 (이미지 목록·미리보기·저장)
         ├── sizes.js        썸네일 크기 목록 편집
         ├── cropper.js      영역 조정 창 (상자 끌기·모서리·휠)
-        └── region-picker.js 사용할 부분 선택 창 (긴 이미지 스크롤·그리기)
+        ├── region-picker.js 사용할 부분 선택 창 (긴 이미지 스크롤·그리기)
+        └── print-settings.js 인쇄용 변환 설정 (프로파일 직접 넣기 포함)
+    └── vendor/lcms/    LittleCMS를 WebAssembly로 옮긴 색 관리 엔진 (lcms-wasm 1.0.5, MIT)
 ```
 
 ### 왜 이렇게 나눴나요?
@@ -186,6 +217,8 @@ image-compressor/
 7. **`js/cuts.js` → `js/image/slice.js` → `js/ui/slicer.js`**: 데이터 규칙 → 처리 → 화면 순서로 자르기 기능 따라가기
 8. **`js/crop.js` → `js/image/thumbnail.js` → `js/ui/cropper.js`**: 썸네일 영역 규칙 → 자르고 줄이기 → 끌어서 조정하는 화면
    그다음 `js/region.js` → `js/ui/region-picker.js` → `js/ui/thumbnailer.js`의 `applyRegion()`: 긴 이미지 부분 선택
+9. **`js/print-size.js` → `js/image/print.js` → `js/image/print-worker.js`**: dpi의 뜻 → 인쇄용 변환 흐름 → Worker
+   그다음 파일 형식을 직접 다뤄 보려면 `js/image/dpi.js`(읽기) → `js/image/tiff.js`(쓰기) → `js/image/jpeg-cmyk.js`(JPEG 압축 원리)
 
 ## 코드에서 만나는 주요 개념
 
@@ -221,9 +254,18 @@ image-compressor/
 | 끄는 중 저절로 스크롤 | 포인터가 멈춰도 스크롤되도록 rAF로 매 프레임 끝 근처인지 확인 | `ui/region-picker.js` `autoScroll()` |
 | 두 단계 자르기 | 먼저 자른 결과를 "새 원본"처럼 넘기면 다음 단계 코드는 바꿀 필요가 없음 | `ui/thumbnailer.js` `applyRegion()` |
 | `wheel` + `passive: false` | 휠 이벤트에서 페이지 스크롤을 막으려면 미리 알려야 함 | `ui/cropper.js` |
+| dpi와 인쇄 크기 | 인쇄 크기(인치) = 픽셀 ÷ dpi. dpi는 픽셀이 아니라 "인쇄할 때의 메모" | `print-size.js` |
+| ICC 프로파일 · 렌더링 의도 | 인쇄 환경마다 다른 CMYK를 측정해 둔 표. 못 내는 색을 처리하는 방법 | `image/color.js` |
+| WebAssembly | C로 만든 프로그램(LittleCMS)을 브라우저에서 실행. 메모리를 직접 빌리고 돌려줌 | `image/color.js` `run()` |
+| Web Worker + transfer | 무거운 계산을 다른 스레드에서. 큰 배열은 복사 없이 소유권만 넘김 | `image/print.js`, `image/print-worker.js` |
+| `DataView` · 엔디언 | 바이트 배열에서 2·4바이트 숫자를 읽고 쓰기. 바이트 순서는 형식마다 다름 | `image/dpi.js`, `image/tiff.js` |
+| 바이너리 파일 형식 | 머리말 + 목록(태그) + 데이터. TIFF·JPEG·PNG를 직접 읽고 써 보기 | `image/dpi.js`, `image/tiff.js`, `image/jpeg-cmyk.js` |
+| `CompressionStream` | 브라우저 기본 Deflate(ZIP과 같은 압축). TIFF 압축에 사용 | `image/tiff.js` |
+| JPEG 압축 원리 | 8×8 블록 → DCT → 양자화(손실) → 허프만 부호화(무손실) | `image/jpeg-cmyk.js` |
 
 ## 사용하는 외부 라이브러리
 
 | 라이브러리 | 용도 | 불러오는 시점 |
 |---|---|---|
 | [JSZip](https://stuk.github.io/jszip/) 3.10.1 | ZIP 파일 만들기 | 페이지 열 때 (`index.html`) |
+| [lcms-wasm](https://github.com/mattdesl/lcms-wasm) 1.0.5 (MIT) | RGB → CMYK 색 변환. `js/vendor/lcms/`에 들어 있어서 인터넷 없이도 동작 | 인쇄용 변환을 처음 할 때 (Worker 안에서) |
