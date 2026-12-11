@@ -89,8 +89,10 @@ function render() {
     item.origBroken = true;
     render();
   };
-  pv.base.src = mode === 'result' ? r.url : item.origUrl;
-  pv.top.src = r.url;
+  // 화면용 이미지가 따로 있으면(예: CMYK TIFF → 인쇄 색 미리보기) 그걸 보여줘요
+  const shown = r.previewUrl || r.url;
+  pv.base.src = mode === 'result' ? shown : item.origUrl;
+  pv.top.src = shown;
   pv.top.hidden = pv.handle.hidden = pv.tagL.hidden = pv.tagR.hidden = !compare;
   pv.tagL.textContent = '원본';
   pv.tagR.textContent = LABEL[r.type];
@@ -99,9 +101,14 @@ function render() {
   applySliderPos();
   layoutFrame();
 
+  // 설명(info)이 있는 탭은 용량 비교 대신 그 설명을 보여줘요
+  const compared = item.info
+    ? item.info
+    : `원본 ${formatBytes(item.file.size)} 대비 ${savingLabel(savingPct(item.file.size, r.blob.size))}`;
   pv.info.textContent = mode === 'original'
     ? `원본 · ${formatBytes(item.file.size)}`
-    : `${LABEL[r.type]} · ${r.width}×${r.height} · ${formatBytes(r.blob.size)} (원본 ${formatBytes(item.file.size)} 대비 ${savingLabel(savingPct(item.file.size, r.blob.size))})`;
+    : `${LABEL[r.type]} · ${r.width}×${r.height} · ${formatBytes(r.blob.size)} (${compared})`;
+  if (r.previewUrl && mode !== 'original') pv.info.textContent += ' · 화면에는 인쇄될 색을 흉내 내서 보여줘요';
   if (item.origBroken) pv.info.textContent += ' · 이 브라우저에서는 원본을 표시할 수 없어 비교가 꺼졌어요';
 
   pv.download.href = r.url;

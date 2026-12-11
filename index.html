@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Image Processor</title>
-  <meta name="description" content="이미지를 웹용으로 압축하고, 자르고, 썸네일로 만들어요. 모든 처리는 브라우저에서 이루어집니다." />
+  <meta name="description" content="이미지를 웹용으로 압축하고, 자르고, 썸네일로 만들고, 인쇄용(300dpi·CMYK)으로 바꿔요. 모든 처리는 브라우저에서 이루어집니다." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6fed'/%3E%3Cpath d='M7 23l6-8 4 5 3-4 5 7z' fill='%23fff'/%3E%3Ccircle cx='21' cy='10' r='3' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -25,6 +25,7 @@
       <button class="tab" role="tab" type="button" id="tab-compress" data-tab="compress" aria-controls="panel-compress" aria-selected="true">이미지 압축</button>
       <button class="tab" role="tab" type="button" id="tab-slice" data-tab="slice" aria-controls="panel-slice" aria-selected="false" tabindex="-1">이미지 자르기</button>
       <button class="tab" role="tab" type="button" id="tab-thumb" data-tab="thumb" aria-controls="panel-thumb" aria-selected="false" tabindex="-1">썸네일 만들기</button>
+      <button class="tab" role="tab" type="button" id="tab-print" data-tab="print" aria-controls="panel-print" aria-selected="false" tabindex="-1">인쇄용 변환</button>
     </div>
 
     <!-- ───────────── 압축 탭 ───────────── -->
@@ -186,6 +187,83 @@
       </section>
 
       <ul class="list th-list"></ul>
+    </section>
+
+    <!-- ───────────── 인쇄용 변환 탭 ───────────── -->
+    <!-- 압축 탭과 같은 workspace.js를 써서 요약 영역·목록 구조가 같아요. 설정 칸만 달라요 (ui/print-settings.js) -->
+    <section class="panel" id="panel-print" role="tabpanel" aria-labelledby="tab-print" hidden>
+      <p class="panel-intro">웹용 이미지를 인쇄소에 넘길 수 있게 바꿔요. 해상도를 300dpi로 맞추고, 색을 인쇄용 CMYK로 변환해요.</p>
+
+      <section class="settings" aria-label="인쇄용 변환 설정">
+        <div class="field field-full">
+          <span>해상도 바꾸는 방식</span>
+          <div class="seg" role="radiogroup" aria-label="해상도 바꾸는 방식" data-setting="mode">
+            <label><input type="radio" name="p-mode" value="pixels" checked /><span>픽셀 그대로 (dpi 정보만)</span></label>
+            <label><input type="radio" name="p-mode" value="print" /><span>인쇄 크기 그대로 (픽셀 늘리기)</span></label>
+          </div>
+          <small class="hint" data-hint-for="mode"></small>
+        </div>
+        <label class="field" data-setting="dpi">
+          <span>목표 해상도</span>
+          <select>
+            <option value="150">150dpi (큰 포스터·현수막)</option>
+            <option value="300" selected>300dpi (추천)</option>
+            <option value="350">350dpi</option>
+          </select>
+        </label>
+        <div class="field" data-setting="profile">
+          <label for="p-profile">CMYK 프로파일</label>
+          <select id="p-profile">
+            <option value="jc-coated" selected>Japan Color 2001 Coated (국내 표준)</option>
+            <option value="jc-uncoated">Japan Color 2001 Uncoated (비코팅지)</option>
+            <option value="fogra39">Coated FOGRA39 (유럽 표준)</option>
+            <option value="pick">ICC 파일 직접 넣기…</option>
+          </select>
+          <input type="file" accept=".icc,.icm" hidden />
+          <small class="hint" data-hint-for="profile"></small>
+        </div>
+        <div class="field field-full">
+          <span>색 변환 방식</span>
+          <div class="seg" role="radiogroup" aria-label="색 변환 방식" data-setting="intent">
+            <label><input type="radio" name="p-intent" value="relative" checked /><span>상대 색도계 (추천)</span></label>
+            <label><input type="radio" name="p-intent" value="perceptual" /><span>지각적</span></label>
+          </div>
+          <small class="hint" data-hint-for="intent"></small>
+        </div>
+        <div class="field">
+          <span>저장 형식</span>
+          <div class="seg" role="radiogroup" aria-label="저장 형식" data-setting="format">
+            <label><input type="radio" name="p-format" value="tiff" checked /><span>TIFF</span></label>
+            <label><input type="radio" name="p-format" value="jpeg" /><span>JPG</span></label>
+            <label><input type="radio" name="p-format" value="both" /><span>TIFF + JPG</span></label>
+          </div>
+          <small class="hint" data-hint-for="format"></small>
+        </div>
+        <label class="field" data-setting="quality">
+          <span>JPG 품질 <output>95</output></span>
+          <input type="range" min="70" max="100" value="95" />
+          <small class="hint">JPG로 저장할 때만 쓰여요. 인쇄용은 95 이상을 추천해요.</small>
+        </label>
+      </section>
+
+      <label class="drop" tabindex="0">
+        <input type="file" accept="image/*" multiple hidden />
+        <strong>인쇄용으로 바꿀 이미지를 끌어다 놓거나 클릭해서 선택</strong>
+        <span>JPG · PNG · WebP · 여러 장 동시 가능 · 결과는 CMYK TIFF/JPG</span>
+      </label>
+
+      <section class="summary" hidden>
+        <div class="summary-text"></div>
+        <div class="summary-actions">
+          <label class="pv-check select-all"><input type="checkbox" data-action="select-all" /> 전체 선택</label>
+          <button class="btn ghost danger" type="button" data-action="delete-selected" disabled>선택 삭제</button>
+          <button class="btn ghost" type="button" data-action="reprocess">현재 설정으로 다시 변환</button>
+          <button class="btn ghost" type="button" data-action="clear">모두 지우기</button>
+          <button class="btn" type="button" data-action="zip">전체 ZIP 다운로드</button>
+        </div>
+      </section>
+
+      <ul class="list"></ul>
     </section>
   </main>
 

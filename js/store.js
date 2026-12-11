@@ -28,6 +28,8 @@
  * @property {number}  height
  * @property {boolean} fellBack  WebP를 못 만들어 JPG로 대체했는지
  * @property {string}  url       미리보기·다운로드용 blob: 주소
+ * @property {Blob}    [previewBlob] 화면에 보여줄 이미지가 따로 있을 때 (예: 브라우저가 못 여는 CMYK TIFF)
+ * @property {string|null} [previewUrl] previewBlob의 blob: 주소. 없으면 url로 보여줘요
  */
 
 /**
@@ -41,6 +43,7 @@
  * @property {AbortController|null} [abort] 처리 중단용 (삭제 시 사용)
  * @property {boolean} [selected]   체크박스 선택 여부
  * @property {boolean} [origBroken] 브라우저가 원본을 표시하지 못하는지 (예: Chrome의 HEIC)
+ * @property {string}  [info]       결과 설명 한 줄 (인쇄 탭: '300dpi · 인쇄 크기 …')
  */
 
 export function createStore() {
@@ -49,7 +52,10 @@ export function createStore() {
   let nextId = 1;
 
   function releaseResults(item) {
-    item.results?.forEach((r) => URL.revokeObjectURL(r.url));
+    item.results?.forEach((r) => {
+      URL.revokeObjectURL(r.url);
+      if (r.previewUrl) URL.revokeObjectURL(r.previewUrl);
+    });
   }
 
   return {
@@ -72,7 +78,11 @@ export function createStore() {
     /** 처리 결과를 저장 (이전 결과의 blob: 주소는 해제) */
     setResults(item, outputs) {
       releaseResults(item);
-      item.results = outputs.map((o) => ({ ...o, url: URL.createObjectURL(o.blob) }));
+      item.results = outputs.map((o) => ({
+        ...o,
+        url: URL.createObjectURL(o.blob),
+        previewUrl: o.previewBlob ? URL.createObjectURL(o.previewBlob) : null,
+      }));
     },
 
     /** 여러 항목을 목록에서 빼고 메모리도 정리 */

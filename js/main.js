@@ -20,6 +20,13 @@
  *             │      ├── ui/cropper.js      영역 조정 창
  *             │      ├── crop.js            가져올 영역 데이터
  *             │      └── image/thumbnail.js 실제로 잘라서 줄이기
+ *             ├── image/print.js     인쇄용 변환 탭 (압축 탭처럼 workspace를 씀)
+ *             │      ├── print-size.js         dpi·인쇄 크기 계산 규칙
+ *             │      ├── image/dpi.js          파일에 적힌 dpi 읽기
+ *             │      └── image/print-worker.js 뒤에서 일하는 Worker
+ *             │             ├── image/color.js      RGB → CMYK (ICC 프로파일)
+ *             │             ├── image/tiff.js       CMYK TIFF 저장
+ *             │             └── image/jpeg-cmyk.js  CMYK JPG 저장
  *             └── ui/tabs.js · preview.js
  *
  * 처음 공부할 때는 아래 파이프라인(compressPipeline)을 먼저 읽고,
@@ -31,6 +38,8 @@ import { initPreview } from './ui/preview.js';
 import { compress } from './image/compress.js';
 import { createSlicer } from './ui/slicer.js';
 import { createThumbnailer } from './ui/thumbnailer.js';
+import { convertForPrint } from './image/print.js';
+import { createPrintSettings } from './ui/print-settings.js';
 
 // ─────────────────────────────────────────────
 // 1. 파이프라인: 탭마다 이미지 한 장을 처리하는 방법
@@ -42,6 +51,11 @@ async function compressPipeline(item, settings, { report }) {
   report('압축 중…');
   const outputs = await compress(item.file, settings);
   return { outputs };
+}
+
+/** 인쇄용 변환 탭: 원본 → 300dpi + CMYK (진행 문구는 convertForPrint가 직접 report해요) */
+async function printPipeline(item, settings, ctx) {
+  return convertForPrint(item.file, settings, ctx);
 }
 
 // ─────────────────────────────────────────────
@@ -59,6 +73,14 @@ const workspaces = {
   // (이렇게 "모양(쓰는 법)만 같으면 같은 자리에 끼울 수 있다"는 걸 덕 타이핑이라고 해요)
   slice: createSlicer(document.getElementById('panel-slice')),
   thumb: createThumbnailer(document.getElementById('panel-thumb')),
+  // 인쇄 탭은 압축 탭과 흐름이 같아서 workspace를 다시 써요. 다른 건 처리 방법과 설정 패널뿐!
+  print: createWorkspace(document.getElementById('panel-print'), {
+    mode: 'print',
+    process: printPipeline,
+    zipName: 'print-images.zip',
+    makeSettings: createPrintSettings,
+    showSaving: false,
+  }),
 };
 
 // ─────────────────────────────────────────────

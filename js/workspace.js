@@ -24,7 +24,8 @@ import { triggerDownload } from './utils.js';
  * @param {import('./ui/settings.js').Settings} settings
  * @param {{signal: AbortSignal, report: (msg: string) => void}} ctx
  *   signal: 삭제되면 중단됨을 알리는 신호 / report: 진행 상황 문구 표시
- * @returns {Promise<{outputs: Omit<import('./store.js').Output,'url'>[]}>}
+ * @returns {Promise<{outputs: Omit<import('./store.js').Output,'url'|'previewUrl'>[], info?: string}>}
+ *   info: 결과 아래에 보여줄 설명 한 줄 (있으면)
  */
 
 /**
@@ -33,12 +34,16 @@ import { triggerDownload } from './utils.js';
  * @param {string} config.mode               탭 이름 (설정을 기억할 때 이름표로 씀)
  * @param {ProcessFn} config.process          이미지 한 장을 처리하는 방법
  * @param {string} config.zipName             ZIP 파일 이름
+ * @param {(root: HTMLElement, key: string) => {read: (file: File) => any}} [config.makeSettings]
+ *   설정 패널 만드는 함수. 기본은 settings.js (인쇄 탭은 print-settings.js를 넘겨요)
+ * @param {boolean} [config.showSaving=true]  "85% 절감" 같은 용량 비교를 보여줄지
+ *   (인쇄용 변환은 일부러 크고 좋은 파일을 만드는 거라 '증가'로 보이면 오해하기 쉬워요)
  * @returns {{addFiles: (files: FileList|File[]) => void}}
  */
-export function createWorkspace(root, { mode, process, zipName }) {
+export function createWorkspace(root, { mode, process, zipName, makeSettings = createSettings, showSaving = true }) {
   const store = createStore(); // 이 탭만의 목록
-  const settings = createSettings(root, `image-tools:${mode}:format`);
-  const bar = createSummaryBar(root);
+  const settings = makeSettings(root, `image-tools:${mode}:format`);
+  const bar = createSummaryBar(root, { showSaving });
   const listEl = root.querySelector('.list');
 
   const preview = (item) => openPreview(item);
@@ -87,15 +92,16 @@ export function createWorkspace(root, { mode, process, zipName }) {
     // 사용자가 삭제하면 store.remove()가 abort()를 불러서 처리가 멈춰요.
     item.abort = new AbortController();
     try {
-      const { outputs } = await process(item, settings.read(item.file), {
+      const { outputs, info } = await process(item, settings.read(item.file), {
         signal: item.abort.signal,
         report: (msg) => showStatus(item, msg),
       });
       // await 하는 동안 시간이 흘렀으니, 그 사이 삭제됐는지 다시 확인
       if (!store.has(item)) return;
 
+      item.info = info;
       store.setResults(item, outputs);
-      showResult(item, preview);
+      showResult(item, preview, { showSaving });
     } catch (err) {
       if (!store.has(item)) return; // 삭제 때문에 중단된 거라 에러 아님
       // userMessage가 있으면 예상한 상황(너무 큰 이미지 등) → 경고만, 없으면 진짜 버그 → 에러
